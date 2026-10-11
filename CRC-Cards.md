@@ -1,4 +1,3 @@
-
 Model | Responsibilities | Collaborators
 -- | -- | --
 UserProfile | Holds identity, contact info, roles, and notification preference. Knows whether it has a given role. | Role, AppNotification (preference gates delivery)
@@ -11,6 +10,19 @@ OwnerMessage | Holds a message from an owner to a reserving entrant. | Reservati
 Rating | Holds one entrant's score for a campsite. | Campsite, UserProfile
 AuditLogEntry | Records an admin action with its reason. | UserProfile (admin), any target ID
 
+| Repository | Responsibilities | Collaborators |
+|---|---|---|
+| AuthRepository | Anonymous sign-in, current UID, check user role, sign-out. | Firebase Auth |
+| UserRepository | Get, update, delete profile; store roles and FCM token. | UserProfile |
+| CampsiteRepository | Create, update, getById, getByOwner, name-prefix search, published-only queries. | Campsite |
+| LotteryRepository | Create, update, getById, getActiveForCampsite, getByOwner. | Lottery |
+| EntryRepository | Transactional join/leave (duplicate and capacity checks, count update); list by lottery/entrant; batch status update for the draw. | LotteryEntry, Lottery |
+| ReservationRepository | Atomic create (reservation + entry → BOOKED), cancel, reject; query by entrant/owner/status/date. | Reservation, LotteryEntry |
+| NotificationRepository | Persist history; query by recipient, sender, or all (admin); mark read. | AppNotification |
+| MessageRepository | Persist and query owner messages; admin audit queries. | OwnerMessage |
+| RatingRepository | Save rating and update campsite average/count in one transaction. | Rating, Campsite |
+| ImageRepository | Upload/delete in Storage and keep the Firestore URL in sync. | Campsite, UserProfile, Firebase Storage |
+| AdminRepository | Privileged removals (campsite, profile, image, owner) and audit-log writes. | Campsite, UserProfile, ImageRepository, AuditLogEntry |
 
 Controller | Responsibilities | Collaborators
 -- | -- | --
@@ -27,4 +39,25 @@ DrawController | Run the draw, update statuses, trigger notifications | LotteryD
 NotificationController | Write in-app record, send push if not opted out, owner broadcasts | NotificationRepository, UserRepository
 QrController | Generate and parse QR codes, resolve to campsite | QrCodeGenerator, CampsiteRepository
 AdminController | Browse and remove campsites, profiles, images, owners; write audit log; view logs | AdminRepository, ImageRepository, NotificationRepository
+MessagingController | Owner messages a reserving entrant; entrant reads messages. | MessageRepository, ReservationRepository, NotificationController
+RatingController | Check eligibility, submit/update rating. | RatingRepository, ReservationRepository, Validators
+PolicyController` | Provide static app policy text. | none (static resource)
 
+| Enum | Responsibilities | Collaborators |
+|---|---|---|
+| Role | Store user roles: ENTRANT, OWNER, ADMIN | UserProfile, AuthController |
+| LotteryStatus | Store lottery process stages: DRAFT, OPEN, CLOSED, DRAWN | Lottery |
+| EntryStatus | Store user entry status: WAITING, WITHDRAWN, SELECTED, NOT_SELECTED, DECLINED, BOOKED | LotteryEntry |
+| ReservationStatus | Store reservation status: CONFIRMED, CANCELLED_BY_ENTRANT, REJECTED_BY_OWNER, COMPLETED | Reservation |
+| NotificationType | Store notification type: WINNER, NOT_SELECTED, RESERVATION_CONFIRMED, CANCELLATION, OWNER_BROADCAST, OWNER_MESSAGE | AppNotification |
+
+| Helper | Responsibilities | Collaborators |
+|---|---|---|
+| Validators | Static, stateless field checks: email, phone, name, date range, positive int, rating range. Returns a ValidationResult. | ValidationResult, UserProfile, CampsiteManagement, LotteryManagement, Search, WaitlistControllers |
+| ValidationResult | Holds valid flag and error message for display. | Validators |
+| AvailabilityCalculator | Computes reservable dates: booking period minus confirmed reservations, per campsite. | Lottery, Campsite, Reservation |
+| LotteryDrawer | Randomly selects N unique WAITING entries; assigns SELECTED / NOT_SELECTED. | Lottery, LotteryEntry |
+| CampsiteFilter | Applies location, date, and guest-count filters to fetched campsites. | Campsite, AvailabilityCalculator |
+| QrCodeGenerator | Encodes a campsite deep link as a QR bitmap/payload. | Campsite, ZXing (QR code generator/decoder) |
+| QrCodeParser | Decodes and validates a scanned payload; rejects unsupported/invalid links. | QrController |
+| CsvFormatter | Builds CSV text for a reservation or cancellation. | Reservation |
