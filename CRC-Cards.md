@@ -61,3 +61,19 @@ PolicyController` | Provide static app policy text. | none (static resource)
 | QrCodeGenerator | Encodes a campsite deep link as a QR bitmap/payload. | Campsite, ZXing (QR code generator/decoder) |
 | QrCodeParser | Decodes and validates a scanned payload; rejects unsupported/invalid links. | QrController |
 | CsvFormatter | Builds CSV text for a reservation or cancellation. | Reservation |
+
+| View | Responsibilities | Collaborators |
+|---|---|---|
+| EntrantDashboardView | Receives searches, location, dates, and filters. Displays matching campsites. | SearchController, CampsiteDetailsController |
+| CampsiteDetailsView | Displays amenities, occupancy, rating, price, map pins. Displays lottery status and handles joining waitlists. | CampsiteDetailsController, WaitlistController |
+| BookingView | Displays date selector for lottery winners, and campsite rules and policies. Handles declining opportunities. | LotteryResultController, ReservationController |
+| TripsView | Displays active and past tabs. Shows booking details, reservation IDs, and cancellation policies. Handles cancel confirmation. | ReservationController |
+| OwnerDashboardView | Displays published campsites, and required actions. Shortcut to managing lotteries and bookings. | CampsiteManagementController, LotteryManagementController |
+| CampsiteEditorView | Receives registration details, and handles QR code generation for the listing. | CampsiteManagementController, QrController |
+| LotteryEditorView | Configures lottery registration and booking periods. Collects the number of winners and waitlist capacity limits. | LotteryManagementController |
+| WaitlistView | Displays all entrants and their current statuses. Handles automatic draw after registration deadline. Opens composer to handle notifications. | WaitlistController, DrawController, NotificationController |
+| OwnerReservationView | Displays calendar with booked, blocked, and available dates. Displays entrant stay details, and handles rejecting reservations or sending messages | ReservationController, MessagingController |
+| AdminDashboardView | Displays moderation overview, flagged campsites, images, and profiles. Handles switching active role between Administrator, Owner, and Entrant. | AdminController, AuthController |
+| ModerationView | Displays user profiles, campsite listings, and images which are able to be searched and filtered. Displays report summaries. Handles removal dialogue including reasons. | AdminController |
+| NotificationView | Displays unread and archived notifications, while distinguishing between WINNER, NOT SELECTED, and system alerts. | NotificationController |
+| ConfirmationView | Displays confirmation dialogue for various high-impact decisions before proceeding. | Various Controllers |
