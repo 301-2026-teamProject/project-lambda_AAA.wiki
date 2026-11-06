@@ -57,7 +57,7 @@ PolicyController` | Provide static app policy text. | none (static resource)
 | ValidationResult | Holds valid flag and error message for display. | Validators |
 | AvailabilityCalculator | Computes reservable dates: booking period minus confirmed reservations, per campsite. | Lottery, Campsite, Reservation |
 | LotteryDrawer | Randomly selects N unique WAITING entries; assigns SELECTED / NOT_SELECTED. | Lottery, LotteryEntry |
-| CampsiteFilter | Applies location, date, and guest-count filters to fetched campsites. | Campsite, AvailabilityCalculator |
+| DateFormat| Universal Date-input function, and to format Dates cleanly in text, | EntrantDashboardView, LotteryEditorView |
 | QrCodeGenerator | Encodes a campsite deep link as a QR bitmap/payload. | Campsite, ZXing (QR code generator/decoder) |
 | QrCodeParser | Decodes and validates a scanned payload; rejects unsupported/invalid links. | QrController |
 | CsvFormatter | Builds CSV text for a reservation or cancellation. | Reservation |
