@@ -1,6 +1,6 @@
 # GUI Storyboard
 
-The storyboard documents the main entrant, campsite-owner, and administrator workflows. It includes major dialogs, user- and system-triggered transitions, alternate states, and traceability to all 60 current user stories.
+The storyboard documents the main entrant, campsite-owner, and administrator workflows. It includes major dialogs, user- and system-triggered transitions, alternate states, and traceability to all 66 user stories.
 
 [Download the editable draw.io source](assets/storyboard/GUI-interface-final.drawio)
 
