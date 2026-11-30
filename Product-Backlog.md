@@ -24,11 +24,14 @@ Cancel a reservation | 1.07.01 | 5 | No | High
 Receive cancellation confirmation | 1.07.02 | 3 | No | Medium
 Update profile | 1.07.03 | 3 | Yes | Medium
 Delete profile | 1.08.01 | 5 | No | High
+Update Profile Image | 1.08.02 | 5 | No | Medium
 Device-based identification | 1.09.01 | 5 | Yes | High
 Opt out of notifications | 1.10.01 | 3 | No | Medium
 View policy and guidelines | 1.11.01 | 2 | No | Low
 Scan campsite QR code | 1.12.01 | 5 | No | High
 Rate a campsite | 1.13.01 | 5 | No | Medium
+Post a Campsite Review | 1.13.02 | 5 | No | Medium
+Message Campsite Owner | 1.14.01 | 8 | No | Medium
 Register a campsite | 2.01.01 | 5 | Yes | High
 Provide campsite details | 2.01.02 | 5 | Yes | Medium
 Update campsite details | 2.01.03 | 3 | Yes | Medium
@@ -42,6 +45,7 @@ Set booking period | 2.04.04 | 3 | Yes | High
 Set winner count | 2.04.05 | 2 | Yes | Medium
 Update lottery listing | 2.04.06 | 5 | Yes | High
 Set optional waitlist capacity | 2.04.07 | 3 | Yes | Medium
+List Multiple Campsites with Other Owners | 2.04.08 | 5 | Yes | Medium
 Automatically draw winners | 2.05.01 | 8 | No | High
 View booked dates | 2.06.01 | 5 | No | High
 View active reservations | 2.07.01 | 3 | No | Medium
@@ -61,6 +65,8 @@ Browse profiles | 3.05.01 | 3 | No | Medium
 Browse uploaded images | 3.06.01 | 5 | No | Medium
 Remove violating campsite owners | 3.07.01 | 8 | No | High
 Review notification logs | 3.08.01 | 3 | No | Medium
+Remove Violating Campsite Rating | 3.09.01 | 5 | No | Medium
+Remove Violating Reviews | 3.10.01 | 5 | No | Medium
 Use multiple roles | 3.11.01 | 5 | No | High
 Review message logs | 3.12.01 | 3 | No | Medium
 
