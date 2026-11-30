@@ -46,9 +46,4 @@ Solid arrows represent user actions; dashed arrows represent system events. Gree
 
 ![Critical before-and-after flows](assets/storyboard/09-09-critical-before-and-after-flows.png)
 
-## Traceability notes
 
-- Every official entrant, campsite-owner, and administrator story appears individually on the requirement-coverage page.
-- The additional wireframes align with the updated backlog's visible UI acceptance checkpoints and halfway scope.
-- CRC names are included where they clarify responsibility: `UserProfile`, `Campsite`, `Lottery`, `LotteryEntry`, `Reservation`, `AppNotification`, `OwnerMessage`, `Rating`, and `AuditLogEntry`.
-- `OwnerMessage` is shown as an owner-to-reserving-entrant message, not an expanded two-way messaging feature.
