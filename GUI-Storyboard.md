@@ -6,7 +6,6 @@ The storyboard documents the main entrant, campsite-owner, and administrator wor
 
 Solid arrows represent user actions; dashed arrows represent system events. Green cards show system results or confirmations, while red cards show destructive actions that require confirmation.
 
-Updated November 30, 2026. Screenshots show example data. Select an image to view it at full resolution.
 
 ## 00 Current high-fidelity mockups
 
