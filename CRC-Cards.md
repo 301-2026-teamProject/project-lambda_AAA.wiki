@@ -1,79 +1,105 @@
-Model | Responsibilities | Collaborators
--- | -- | --
-UserProfile | Holds identity, contact info, roles, and notification preference. Knows whether it has a given role. | Role, AppNotification (preference gates delivery)
-Campsite | Holds listing details, location, and rating aggregate. Knows its owner. | UserProfile (owner), Lottery, Reservation, Rating
-Lottery | Holds the registration and booking windows, winner count, capacity, and status. Knows whether it is open for joining right now. | Campsite (1..n), LotteryEntry, LotteryStatus
-LotteryEntry | Holds one entrant's participation and status. | Lottery, UserProfile, EntryStatus
-Reservation | Holds the booked dates, guest count, status, and rules acknowledgement. | Campsite, Lottery, UserProfile (entrant and owner), ReservationStatus
-AppNotification | Holds a message, type, recipient | UserProfile (sender and recipient), Lottery, NotificationType
-OwnerMessage | Holds a message from an owner to a reserving entrant. | Reservation, UserProfile
-Rating | Holds one entrant's score for a campsite. | Campsite, UserProfile
-AuditLogEntry | Records an admin action with its reason. | UserProfile (admin), any target ID
-
-| Repository | Responsibilities | Collaborators |
-|---|---|---|
-| AuthRepository | Anonymous sign-in, current UID, check user role, sign-out. | Firebase Auth |
-| UserRepository | Get, update, delete profile; store roles and FCM token. | UserProfile |
-| CampsiteRepository | Create, update, getById, getByOwner, name-prefix search, published-only queries. | Campsite |
-| LotteryRepository | Create, update, getById, getActiveForCampsite, getByOwner. | Lottery |
-| EntryRepository | Transactional join/leave (duplicate and capacity checks, count update); list by lottery/entrant; batch status update for the draw. | LotteryEntry, Lottery |
-| ReservationRepository | Atomic create (reservation + entry → BOOKED), cancel, reject; query by entrant/owner/status/date. | Reservation, LotteryEntry |
-| NotificationRepository | Persist history; query by recipient, sender, or all (admin); mark read. | AppNotification |
-| MessageRepository | Persist and query owner messages; admin audit queries. | OwnerMessage |
-| RatingRepository | Save rating and update campsite average/count in one transaction. | Rating, Campsite |
-| ImageRepository | Upload/delete in Storage and keep the Firestore URL in sync. | Campsite, UserProfile, Firebase Storage |
-| AdminRepository | Privileged removals (campsite, profile, image, owner) and audit-log writes. | Campsite, UserProfile, ImageRepository, AuditLogEntry |
+## Controllers
 
 Controller | Responsibilities | Collaborators
 -- | -- | --
-AuthController | Anonymous sign-in, current UID, role session (active role) | AuthRepository, UserRepository
-ProfileController | Edit, validate, and delete profile; picture; notification preference | UserRepository, ImageRepository, Validators
-SearchController | Search and filter campsites, produce result list | CampsiteRepository, CampsiteFilter
-CampsiteDetailsController | Load campsite and active lotteries | CampsiteRepository, LotteryRepository
-WaitlistController | Join and leave (transactional), owner's waitlist view | EntryRepository, LotteryRepository, Validators
-LotteryResultController | Show win/lose, decline, choose campsite and dates | EntryRepository, AvailabilityCalculator
-ReservationController | Book, cancel, reject, list by status, CSV export | ReservationRepository, AvailabilityCalculator, NotificationController
-CampsiteManagementController | Create, update, list owned campsites, image upload | CampsiteRepository, ImageRepository, Validators
-LotteryManagementController | Create and update lotteries, set periods, winner count, capacity | LotteryRepository, Validators
-DrawController | Run the draw, update statuses, trigger notifications | LotteryDrawer, EntryRepository, NotificationController
-NotificationController | Write in-app record, send push if not opted out, owner broadcasts | NotificationRepository, UserRepository
-QrController | Generate and parse QR codes, resolve to campsite | QrCodeGenerator, CampsiteRepository
-AdminController | Browse and remove campsites, profiles, images, owners; write audit log; view logs | AdminRepository, ImageRepository, NotificationRepository
-MessagingController | Owner messages a reserving entrant; entrant reads messages. | MessageRepository, ReservationRepository, NotificationController
-RatingController | Check eligibility, submit/update rating. | RatingRepository, ReservationRepository, Validators
-PolicyController` | Provide static app policy text. | none (static resource)
+AdminNotificationController | Loads every notification in the database for the admin log screen. Exposes the logs, loading state, and error state. | NotificationDataSource, NotificationRepository, AppNotification, AdminNotificationView
+AdminRatingController | Loads ratings for one campsite. Adds and removes ratings, then refreshes the list. Used by both the admin and entrant rating screens. | CampsiteRepository, Rating, AdminRatingView, EntrantRatingView
+CampsiteDetailController | Loads a campsite, its ratings, and its lotteries. Identifies the entrant by device. Works out per-lottery join eligibility (not open, closed, full, joined, finished). Joins and leaves waitlists and discards stale async responses. | CampsiteDetailDataSource, FirestoreCampsiteDetailDataSource, CampsiteRepository, Campsite, Lottery, LotteryJoinPhase, LotteryJoinState, EntryStatus, CampsiteDetailView
+CampsiteManagementController | Creates or edits a campsite after validating name, address, and occupancy. Checks ownership before updating. Geocodes addresses into a GeoPoint. Cascade-deletes a campsite from lotteries and entries. | CampsiteRepository, LotteryRepository, EntryRepository, Campsite, Lottery, LotteryEntry, Geocoder, CampsiteEditorView
+CampsiteOwnerController | Loads and holds the campsites owned by one user for the owner home screen. | CampsiteRepository, Campsite, CampsiteOwnerView
+DrawController | Draws lottery winners, either manually or automatically once registration has ended. Prevents repeat draws. Persists the new entry statuses and sends winner and non-winner notifications. | EntryRepository, LotteryRepository, NotificationController, NotificationRepository, LotteryDrawer, Lottery, LotteryEntry, EntryStatus, NotificationType
+LotteryFormController (MultiSelectDropdown, CapacityCheck) | Provides reusable form widgets for lottery creation. MultiSelectDropdown is a generic checkbox dropdown. CapacityCheck shows whether winners fit within waitlist capacity. | Campsite, LotteryForm, LotteryScreen
+MessagingController | Loads the people the current user can message (entrants for owners, owners for entrants). Validates and sends messages as notifications. | MessagingRepository, NotificationController, MessageContact, Role, NotificationType, MessagingView
+NotificationController | Builds and saves notifications. Loads a user's notifications and marks them read. | NotificationDataSource, NotificationRepository, AppNotification, NotificationType
+ProfileController | Exposes and updates profile fields and the notification toggle. Deletes a profile along with its owned campsites and lottery entries. | UserProfile, Firestore users collection, CampsiteRepository, CampsiteManagementController, EntryRepository, Role, EntrantProfileView
+SearchController | Holds all campsites, profiles, and images. Filters campsites by text, location, guests, and dates, and profiles by text and ban status. Supplies the admin dashboard counts. | CampsiteRepository, UserRepository, Campsite, UserProfile, EntrantDashboardView, ModerationView, AdminDashboardView
 
-| Enum | Responsibilities | Collaborators |
-|---|---|---|
-| Role | Store user roles: ENTRANT, OWNER, ADMIN | UserProfile, AuthController |
-| LotteryStatus | Store lottery process stages: DRAFT, OPEN, CLOSED, DRAWN | Lottery |
-| EntryStatus | Store user entry status: WAITING, WITHDRAWN, SELECTED, NOT_SELECTED, DECLINED, BOOKED | LotteryEntry |
-| ReservationStatus | Store reservation status: CONFIRMED, CANCELLED_BY_ENTRANT, REJECTED_BY_OWNER, COMPLETED | Reservation |
-| NotificationType | Store notification type: WINNER, NOT_SELECTED, RESERVATION_CONFIRMED, CANCELLATION, OWNER_BROADCAST, OWNER_MESSAGE | AppNotification |
+## Models
 
-| Helper | Responsibilities | Collaborators |
-|---|---|---|
-| Validators | Static, stateless field checks: email, phone, name, date range, positive int, rating range. Returns a ValidationResult. | ValidationResult, UserProfile, CampsiteManagement, LotteryManagement, Search, WaitlistControllers |
-| ValidationResult | Holds valid flag and error message for display. | Validators |
-| AvailabilityCalculator | Computes reservable dates: booking period minus confirmed reservations, per campsite. | Lottery, Campsite, Reservation |
-| LotteryDrawer | Randomly selects N unique WAITING entries; assigns SELECTED / NOT_SELECTED. | Lottery, LotteryEntry |
-| DateFormat| Universal Date-input function, and to format Dates cleanly in text, | EntrantDashboardView, LotteryEditorView |
-| QrCodeGenerator | Encodes a campsite deep link as a QR bitmap/payload. | Campsite, ZXing (QR code generator/decoder) |
-| QrCodeParser | Decodes and validates a scanned payload; rejects unsupported/invalid links. | QrController |
-| CsvFormatter | Builds CSV text for a reservation or cancellation. | Reservation |
+Model | Responsibilities | Collaborators
+-- | -- | --
+AppNotification | Holds one notification or message: recipient, sender, lottery, type, read flag, and timestamp. Serializes to a Firestore map. | NotificationType, NotificationRepository, NotificationController
+Campsite | Holds campsite data: owner, address, GeoPoint, occupancy, tags, rules, cancellation policy, price, rating, availability period, and image or QR data. | DateRange, Lottery, CampsiteTags, CampsiteFirestoreMapper, CampsiteRepository
+CampsiteFirestoreMapper | Encodes and decodes Campsite to and from Firestore maps. Stores dates as strings and accepts the legacy LocalDate map format. | Campsite, Lottery, DateRange, CampsiteRepository, BookingRepository
+CampsiteTags | Defines the fixed list of selectable campsite tags. | Campsite, TagSelector
+DateRange | Holds a start and end date. Requires end after start. Checks overlap and lists its days. | Campsite, Lottery, Reservation, ReservationAvailability
+EntrantStatus | Pairs an entrant's display name with their entry status for the waitlist view. | LotteryWaitlistView
+EntryStatus | Enumerates entry states: WAITING, WITHDRAWN, SELECTED, NOT_SELECTED, DECLINED, BOOKED. | LotteryEntry, EntryRepository, BookingRepository, DrawController
+Lottery | Holds lottery config: campsites, owners, registration and booking periods, winner count, and waitlist capacity. Tells whether registration is open or ended. Serializes to and from Firestore maps. | DateRange, LotteryRepository, LotteryForm, LotteryEntry, Campsite
+LotteryDrawer | Randomly picks winners from WAITING entries and marks the rest as not selected. | LotteryEntry, EntryStatus, DrawController
+LotteryEntry | Holds one entrant's link to a lottery and their status. Serializes to a Firestore map. | EntryStatus, EntryRepository, Lottery, UserProfile
+LotteryForm | Holds lottery form input. Toggles campsites and collaborators. Validates dates, winners, and capacity before producing a Lottery. | Lottery, DateRange, LotteryScreen, CapacityCheck
+MessageContact | Represents a messageable person in the context of a lottery and campsite. | MessagingRepository, MessagingController, MessagingView
+NotificationType | Enumerates notification kinds: WINNER, NOT_SELECTED, RESERVATION_CONFIRMED, CANCELLATION, OWNER_BROADCAST, OWNER_MESSAGE, ENTRANT_MESSAGE. | AppNotification, NotificationView
+QrCodeGenerator | Generates a QR bitmap for a campsite deep link. Saves it to Downloads and stores it as base64 on the campsite. | Campsite, Firestore, ZXing, CampsiteDetailView
+Rating | Holds a reviewer name, star score, feedback, and creation time. | CampsiteRepository, RatingCard, EntrantRatingView
+Reservation | Holds a booking: campsite, lottery, entrant, owner, stay period, guests, status, and rules-accepted time. Classifies itself as active or past and checks if it can be rejected. | DateRange, ReservationStatus, ReservationRepository, BookingRepository
+ReservationAvailability | Computes the remaining reservable date ranges. It intersects the campsite and booking periods and removes past and booked nights. | DateRange, Reservation, BookingRepository, ReservationRepository
+OwnerReservations | Groups reservations into active, past, cancelled, and rejected. | Reservation, ReservationRepository, OwnerCampsiteReservationsViewModel
+ReservationStatus | Enumerates reservation states: ACTIVE, CANCELLED, REJECTED. | Reservation
+Role | Enumerates ENTRANT, OWNER, and ADMIN. | UserProfile, MainActivity, MessagingController
+UserProfile | Holds identity, contact info, roles, device ID, notification preference, and ban status. Provides update helpers. | Role, ProfileFirestoreMapper, UserRepository, ProfileController
+ProfileFirestoreMapper | Encodes and decodes UserProfile to and from Firestore maps. | UserProfile, Role, UserRepository
 
-| View | Responsibilities | Collaborators |
-|---|---|---|
-| EntrantDashboardView | Receives searches, location, dates, and filters. Displays matching campsites. | SearchController, CampsiteDetailsController |
-| CampsiteDetailsView | Displays amenities, occupancy, rating, price, map pins. Displays lottery status and handles joining waitlists. | CampsiteDetailsController, WaitlistController |
-| BookingView | Displays date selector for lottery winners, and campsite rules and policies. Handles declining opportunities. | LotteryResultController, ReservationController |
-| TripsView | Displays active and past tabs. Shows booking details, reservation IDs, and cancellation policies. Handles cancel confirmation. | ReservationController |
-| OwnerDashboardView | Displays published campsites, and required actions. Shortcut to managing lotteries and bookings. | CampsiteManagementController, LotteryManagementController |
-| CampsiteEditorView | Receives registration details, and handles QR code generation for the listing. | CampsiteManagementController, QrController |
-| LotteryEditorView | Configures lottery registration and booking periods. Collects the number of winners and waitlist capacity limits. | LotteryManagementController |
-| WaitlistView | Displays all entrants and their current statuses. Handles automatic draw after registration deadline. Opens composer to handle notifications. | WaitlistController, DrawController, NotificationController |
-| OwnerReservationView | Displays calendar with booked, blocked, and available dates. Displays entrant stay details, and handles rejecting reservations or sending messages | ReservationController, MessagingController |
-| AdminDashboardView | Displays moderation overview, flagged campsites, images, and profiles. Handles switching active role between Administrator, Owner, and Entrant. | AdminController, AuthController |
-| ModerationView | Displays user profiles, campsite listings, and images which are able to be searched and filtered. Displays report summaries. Handles removal dialogue including reasons. | AdminController |
-| NotificationView | Displays unread and archived notifications, while distinguishing between WINNER, NOT SELECTED, and system alerts. | NotificationController |
-| ConfirmationView | Displays confirmation dialogue for various high-impact decisions before proceeding. | Various Controllers |
+## ViewModels and Data Sources
+
+Class | Responsibilities | Collaborators
+-- | -- | --
+BookingViewModel | Drives the booking flow: loads the winning opportunity, selects a campsite, validates dates and guests, requires rules acceptance, then books or declines. Ignores stale responses. | BookingRepository, BookingOpportunity, BookingUiState, Reservation, DateRange, BookingScreen
+CreateLotteryViewModel | Loads other owners and their campsites for multi-owner lotteries. | UserRepository, CampsiteRepository, UserProfile, Campsite, CreateLotteryScreen
+EntrantLotteriesViewModel | Loads open lotteries and their campsite names for entrants. | LotteryRepository, CampsiteRepository, LotteryItem, EntrantLotteryView
+LotteryViewModel | Creates and edits lotteries. | LotteryRepository, Lottery, CreateLotteryScreen, EditLotteryScreen
+OwnerCampsiteReservationsViewModel | Loads a campsite's reservations by view (active, past, cancelled, booked calendar). Resolves entrant names. Rejects reservations and pages the calendar month. | ReservationRepository, UserRepository, Reservation, OwnerReservations, OwnerCampsiteReservationsView
+OwnerCampsitesViewModel | Loads the owner's campsites sorted by name. | CampsiteRepository, Campsite, OwnerCampsiteView
+OwnerLotteriesViewModel | Loads the owner's lotteries (including collaborator ones) with campsite names. | CampsiteRepository, LotteryRepository, LotteryItem, OwnerLotteryView
+CampsiteDetailDataSource (interface) | Abstracts the data access the detail controller needs: campsite, lotteries, ratings, entrant ID, entry, join, and leave. | CampsiteDetailController, FirestoreCampsiteDetailDataSource
+FirestoreCampsiteDetailDataSource | Firestore implementation of CampsiteDetailDataSource. Resolves the device identity via Firebase installation ID and delegates to the repositories. | CampsiteRepository, EntryRepository, UserRepository, Lottery, FirebaseInstallations
+NotificationDataSource (interface) | Abstracts notification save, fetch, mark-read, and fetch-all. | NotificationController, AdminNotificationController, NotificationRepository
+
+## Repositories
+
+Repository | Responsibilities | Collaborators
+-- | -- | --
+BookingRepository | Loads a winner's opportunity. Computes available dates. Books atomically using a transaction and a per-campsite version document. Declines an opportunity. Lists won lotteries. | Firestore, Lottery, Campsite, Reservation, EntryStatus, ReservationAvailability, CampsiteFirestoreMapper, BookingViewModel
+CampsiteRepository | CRUD for campsites, with a live snapshot listener. Queries by owner. Adds and removes ratings and updates the aggregate. Lists and removes campsite images. | Firestore, Campsite, CampsiteFirestoreMapper, Rating, SearchController, CampsiteDetailController
+EntryRepository | Manages lottery entries: join (with capacity check), leave (WITHDRAWN), get, list by lottery or entrant, delete, and bulk status update. | Firestore, LotteryEntry, EntryStatus, DrawController, MessagingRepository
+LotteryRepository | CRUD for lotteries, with a live snapshot listener. | Firestore, Lottery, LotteryViewModel, DrawController
+MessagingRepository | Works out who may be messaged by following owner, campsite, lottery, and entry links. Excludes withdrawn, not-selected, and declined entries. | CampsiteRepository, LotteryRepository, EntryRepository, UserRepository, MessageContact
+NotificationRepository | Saves, fetches, and marks notifications read. Fetches all for admins and lists those sent by an owner. Sends waitlist broadcasts transactionally and idempotently, honouring opt-out. | Firestore, AppNotification, NotificationType, EntryStatus, NotificationDataSource
+ReservationRepository | Queries reservations by owner, entrant, or campsite. Gets booked and available dates. Updates status to rejected or cancelled. | Firestore, Reservation, OwnerReservations, ReservationAvailability
+UserRepository | Resolves or creates a profile from the device installation ID. Provides profile CRUD, lookup of names by ID, and image listing and removal. | Firestore, UserProfile, ProfileFirestoreMapper, SearchController, MainActivity
+UserProfilesRepository | Older profile cache with update and name lookup helpers. Largely superseded by UserRepository. | Firestore, UserProfile
+
+## Major Views
+
+View | Responsibilities | Collaborators
+-- | -- | --
+MainActivity / CampsiteReservationApp (root) | Hosts the Compose app. Identifies the user by device. Shows the ban screen if banned. Builds the role-based bottom tab bar and NavHost. Switches roles. Handles theme. | UserRepository, ProfileController, all top-level views, Role, ThemeController
+CampsiteReservationApp (owner nav host) | Owner navigation: home, register, detail, edit, lottery edit, messages, sent notifications, and ratings. | CampsiteOwnerController, CampsiteManagementController, CampsiteDetailController, MessagingController
+EntrantDashboardView | Entrant home. Provides search bar, filter dialog (location, dates, guests), campsite list, QR scan entry, and role switch. | SearchController, CampsiteCard, DateField, DarkModeToggle
+CampsiteDetailView | Shows campsite details, ratings, and lotteries. Provides join and leave for entrants, and edit, QR, and waitlist actions for owners. Opens maps. | CampsiteDetailController, QrCodeGenerator, LotteryJoinAction
+CampsiteEditorView | Form to register or edit a campsite, with address geocoding and tag selection. | CampsiteManagementController, TagSelector
+CampsiteOwnerView | Owner dashboard with campsite list, register button, sent notifications, and message shortcut. | CampsiteOwnerController, MessagingController
+OwnerCampsiteView | Lists the owner's campsites. | OwnerCampsitesViewModel
+OwnerCampsiteReservationsView | Owner reservation list by view, with reject and a booked-dates calendar. | OwnerCampsiteReservationsViewModel, ReservationCard, BookedDatesCalendar
+OwnerLotteryView | Lists, creates, and edits owner lotteries. | OwnerLotteriesViewModel, CreateLotteryScreen, EditLotteryScreen
+CreateLotteryScreen / EditLotteryScreen | Lottery form: collaborators, campsites, name, periods, winners, and capacity. | LotteryForm, LotteryViewModel, CreateLotteryViewModel, DateField
+LotteryWaitlistView | Owner waitlist: entrant list with status filter, manual draw, auto draw, and notify-waitlist dialog. | DrawController, NotificationRepository, LotteryRepository, LotteryEntry, EntrantStatus
+EntrantLotteryView | Shows open lotteries and won lotteries, with details. | EntrantLotteriesViewModel, BookingRepository
+BookingScreen | Winner flow: choose campsite, guests, and dates, accept rules, book, decline, and view confirmation. | BookingViewModel, ReservationConfirmation, PolicyAcceptanceText
+TripsView | Entrant's active and past reservations. | ReservationRepository, Reservation, PolicyAcceptanceText
+NotificationView | Notification inbox with read and unread state. Winner notifications open booking. Owners also see sent notifications. | NotificationController, NotificationRepository, AppNotification
+MessagingView | Contact list and send-message dialog. | MessagingController, MessageContact
+EntrantProfileView | Edit profile and photo, toggle notifications, view policies, and delete the profile. | ProfileController, UserProfile
+EntrantRatingView | Star and text review form. | AdminRatingController, CampsiteRepository, Rating
+AdminRatingView | Lists ratings. Admins can remove them. | AdminRatingController, RatingCard
+QrScreenView | Scans a campsite QR code with ML Kit and navigates to the campsite. | Google code scanner, Campsite details route
+AdminDashboardView | Admin home with stat cards and browse links to campsites, profiles, images, and logs. | SearchController, Role
+ModerationView | Admin browse list of campsites, profiles (with ban filter), and images. | SearchController, AdminCampsiteCard, AdminProfileCard, ImageCard
+ConfirmationView | Admin review and removal of a campsite, profile (ban or delete), or image. | CampsiteRepository, UserRepository, CampsiteManagementController, ProfileController
+AdminNotificationView | Admin log of all notifications and messages. | AdminNotificationController, AppNotification
+BanNoticeScreen | Shows banned users their ban reason. | UserProfile.banCheck
+CampsiteCard / AdminCampsiteCard / AdminProfileCard | Reusable summary cards (name, location, occupancy, rating, image). | Campsite, UserProfile, CampsiteImage
+RatingCard / StarDisplay | Read-only rating card with an optional admin remove button. | Rating, AdminRatingView
+PolicyAcceptanceText | Standard text showing when rules were accepted. | Reservation, BookingScreen, TripsView, OwnerCampsiteReservationsView
+DateFormat (helper) | DateField date-picker input and date range label formatting. | DateRange, EntrantDashboardView, LotteryScreen
